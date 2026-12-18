@@ -69,9 +69,23 @@ export class GeminiService {
   readonly apiKey = signal<string>(this.readStoredApiKey());
   readonly hasApiKey = computed(() => this.apiKey().trim().length > 0);
   readonly isUsingDefaultKey = computed(
-    () => this.apiKey().trim() === DEFAULT_APP_CONFIG.geminiApiKey
+    () =>
+      DEFAULT_APP_CONFIG.geminiApiKey.length > 0 &&
+      this.apiKey().trim() === DEFAULT_APP_CONFIG.geminiApiKey
   );
   readonly lastNotice = signal<string | null>(null);
+
+  constructor() {
+    if (
+      !this.hasApiKey() &&
+      typeof window !== 'undefined' &&
+      typeof fetch === 'function' &&
+      typeof navigator !== 'undefined' &&
+      !navigator.userAgent.toLowerCase().includes('jsdom')
+    ) {
+      void this.loadLocalConfigFallback();
+    }
+  }
 
   saveApiKey(key: string): void {
     const trimmed = key.trim();
@@ -87,6 +101,27 @@ export class GeminiService {
       localStorage.removeItem(GEMINI_KEY_STORAGE);
     }
     this.lastNotice.set(null);
+    if (!this.hasApiKey() && typeof window !== 'undefined' && typeof fetch === 'function') {
+      void this.loadLocalConfigFallback();
+    }
+  }
+
+  private async loadLocalConfigFallback(): Promise<void> {
+    try {
+      const res = await fetch('/local-config.json', { cache: 'no-store' });
+      if (!res.ok) {
+        return;
+      }
+      const data = (await res.json()) as { geminiApiKey?: unknown };
+      if (typeof data.geminiApiKey === 'string' && data.geminiApiKey.trim().length > 0) {
+        // Only apply if the user hasn't manually entered a key in the meantime
+        if (!this.hasApiKey()) {
+          this.apiKey.set(data.geminiApiKey.trim());
+        }
+      }
+    } catch {
+      // Ignore if /local-config.json is absent
+    }
   }
 
   async evaluateAnswers(
