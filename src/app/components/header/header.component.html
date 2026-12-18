@@ -1,0 +1,98 @@
+<header class="sticky-header">
+  <div class="header-inner">
+    <div class="header-top">
+      <div class="brand-group">
+        <div class="brand-title-row">
+          <span class="level-badge">Level {{ stateService.activeLevelNumber() }}</span>
+          <h1 class="app-title">Personal English Communication Trainer</h1>
+        </div>
+        <div class="meta-row">
+          <span class="tech-tag">.NET • C# • Web API • SQL • Angular</span>
+          <span
+            class="sync-pill"
+            [class.is-cloud]="supabase.isAuthenticated() && supabase.syncStatus() === 'synced'"
+            [class.is-syncing]="supabase.syncStatus() === 'syncing'"
+            [class.is-error]="supabase.syncStatus() === 'error'"
+          >
+            <span class="sync-dot"></span>
+            {{ stateService.syncPillLabel() }}
+          </span>
+          @if (!gemini.hasApiKey()) {
+            <button
+              type="button"
+              class="ai-hint-pill"
+              (click)="openAccountModal.emit()"
+              title="Add Gemini API key for live AI evaluation"
+            >
+              Offline AI mode • Add Gemini Key
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          (click)="openAccountModal.emit()"
+        >
+          @if (supabase.isAuthenticated()) {
+            <span>Account ({{ supabase.currentUser()?.email }})</span>
+          } @else {
+            <span>Supabase Login</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="onClearInputs()"
+          [disabled]="stateService.answeredCountForActiveLevel() === 0 && !stateService.activeEvaluation()"
+        >
+          Clear Inputs
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-danger-outline btn-sm"
+          (click)="openResetModal.emit()"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <nav class="level-switcher" aria-label="Unlocked levels">
+      <div class="level-track">
+        @for (lvl of stateService.unlockedLevels(); track lvl.levelNumber) {
+          <button
+            type="button"
+            class="level-tab"
+            [class.is-active]="lvl.levelNumber === stateService.activeLevelNumber()"
+            [class.is-evaluated]="stateService.isLevelEvaluated(lvl.levelNumber)"
+            (click)="onSelectLevel(lvl.levelNumber)"
+          >
+            <span class="tab-name">Level {{ lvl.levelNumber }}</span>
+            <span class="tab-badge">
+              {{ stateService.getLevelBadgeText(lvl.levelNumber) }}
+            </span>
+          </button>
+        }
+
+        <button
+          type="button"
+          class="unlock-btn"
+          (click)="onUnlockNextLevel()"
+          [disabled]="stateService.isGeneratingLevel()"
+        >
+          @if (stateService.isGeneratingLevel()) {
+            <span class="spinner"></span>
+            <span>Generating Level…</span>
+          } @else {
+            <span>+ Unlock Next Level</span>
+          }
+        </button>
+      </div>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,224 @@
+<app-header
+  (openAccountModal)="showAccountModal.set(true)"
+  (openResetModal)="showResetModal.set(true)"
+/>
+
+<main class="main-container">
+  @if (stateService.toastMessage()) {
+    <div class="toast-banner" role="status" aria-live="polite">
+      {{ stateService.toastMessage() }}
+    </div>
+  }
+
+  @if (gemini.lastNotice()) {
+    <div class="notice-banner" role="status">
+      <span>{{ gemini.lastNotice() }}</span>
+      <div class="notice-actions">
+        @if (stateService.answeredCountForActiveLevel() > 0 && stateService.activeEvaluation()?.evaluationMode === 'offline-fallback') {
+          <button
+            type="button"
+            class="notice-link"
+            (click)="onEvaluate()"
+            [disabled]="stateService.isEvaluating()"
+          >
+            {{ stateService.isEvaluating() ? 'Retrying…' : '↻ Retry AI' }}
+          </button>
+        }
+        <button type="button" class="notice-link" (click)="showAccountModal.set(true)">
+          Check AI Settings
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Active Level Hero -->
+  <section class="level-intro-card">
+    <div class="intro-copy">
+      <div class="intro-badges">
+        <span class="pill-level">Level {{ stateService.activeLevel().levelNumber }}</span>
+        <span class="pill-source">
+          {{ stateService.activeLevel().isBuiltIn ? 'Built-in Curriculum' : 'Adaptive AI Level' }}
+        </span>
+      </div>
+      <h2>{{ stateService.activeLevel().title }}</h2>
+      <p class="intro-subtitle">{{ stateService.activeLevel().subtitle }}</p>
+      <p class="intro-focus">
+        <strong>Focus:</strong> {{ stateService.activeLevel().focusArea }}
+      </p>
+    </div>
+
+    <div class="progress-ring-box">
+      <span class="progress-count">
+        {{ stateService.answeredCountForActiveLevel() }}/{{ stateService.activeLevel().questions.length }}
+      </span>
+      <span class="progress-label">Answered</span>
+    </div>
+  </section>
+
+  <!-- Adaptive Coaching Controls -->
+  <section class="adaptive-bar" aria-label="Adaptive coaching preferences">
+    <div class="adaptive-insights">
+      <span class="adaptive-badge">
+        Adaptive Tier: {{ stateService.adaptiveSummary().effectiveDifficulty }}
+      </span>
+      @if (stateService.adaptiveSummary().averageOverallScore !== null) {
+        <span class="adaptive-stat">
+          Avg: <strong>{{ stateService.adaptiveSummary().averageOverallScore }}/10</strong>
+          @if (stateService.adaptiveSummary().weakestSection !== 'balanced') {
+            • Extra focus on Section {{ stateService.adaptiveSummary().weakestSection }}
+          }
+        </span>
+      } @else {
+        <span class="adaptive-stat">
+          Evaluations automatically tune future levels to your strengths and weak spots.
+        </span>
+      }
+    </div>
+
+    <div class="adaptive-controls">
+      <label class="select-control">
+        <span>Focus</span>
+        <select
+          [value]="stateService.adaptiveProfile().focusMode"
+          (change)="onFocusModeChange($event)"
+        >
+          @for (opt of focusOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="select-control">
+        <span>Difficulty</span>
+        <select
+          [value]="stateService.adaptiveProfile().difficulty"
+          (change)="onDifficultyChange($event)"
+        >
+          @for (opt of difficultyOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </label>
+
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        (click)="onGenerateTailoredLevel()"
+        [disabled]="stateService.isGeneratingLevel()"
+        title="Generate a fresh level customized to your selected focus and past scores"
+      >
+        @if (stateService.isGeneratingLevel()) {
+          <span class="spinner"></span>
+          <span>Generating…</span>
+        } @else {
+          <span>✨ Generate Tailored Level</span>
+        }
+      </button>
+    </div>
+  </section>
+
+  <!-- Section A: Everyday Workplace Situations -->
+  <section class="question-section" aria-labelledby="section-a-heading">
+    <div class="section-header">
+      <h3 id="section-a-heading">Section A — Everyday Workplace Situations (Q1–Q5)</h3>
+      <p>Answer naturally in 1–3 concise English sentences as you would in daily office chat or calls.</p>
+    </div>
+
+    <div class="questions-grid">
+      @for (question of sectionAQuestions(); track question.id) {
+        <app-question-card
+          [question]="question"
+          [answer]="getAnswer(question.id)"
+          (answerChange)="onAnswerChange(question.id, $event)"
+        />
+      }
+    </div>
+  </section>
+
+  <!-- Section B: Marathi-to-English Translation -->
+  <section class="question-section" aria-labelledby="section-b-heading">
+    <div class="section-header">
+      <h3 id="section-b-heading">Section B — Marathi-to-English Translation (Q6–Q10)</h3>
+      <p>Translate each daily Marathi office sentence into natural, polite workplace English.</p>
+    </div>
+
+    <div class="questions-grid">
+      @for (question of sectionBQuestions(); track question.id) {
+        <app-question-card
+          [question]="question"
+          [answer]="getAnswer(question.id)"
+          (answerChange)="onAnswerChange(question.id, $event)"
+        />
+      }
+    </div>
+  </section>
+
+  <!-- Section C: Technical Explanation (1 Question) -->
+  @if (sectionCQuestions().length > 0) {
+    <section class="question-section" aria-labelledby="section-c-heading">
+      <div class="section-header">
+        <h3 id="section-c-heading">Section C — Technical Explanation (Q11)</h3>
+        <p>Explain this technical concept clearly in structured English as you would to a teammate or interviewer.</p>
+      </div>
+
+      <div class="questions-grid">
+        @for (question of sectionCQuestions(); track question.id) {
+          <app-question-card
+            [question]="question"
+            [answer]="getAnswer(question.id)"
+            (answerChange)="onAnswerChange(question.id, $event)"
+          />
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Evaluate Action Bar -->
+  <section class="evaluate-bar">
+    <div class="evaluate-copy">
+      <strong>Ready for feedback?</strong>
+      <span>
+        {{ stateService.answeredCountForActiveLevel() }} of {{ stateService.activeLevel().questions.length }} answered. Scoring 6.0+ automatically unlocks the next level.
+      </span>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-primary btn-lg"
+      (click)="onEvaluate()"
+      [disabled]="stateService.isEvaluating() || stateService.answeredCountForActiveLevel() === 0"
+    >
+      @if (stateService.isEvaluating()) {
+        <span class="spinner"></span>
+        <span>Evaluating {{ stateService.activeLevel().questions.length }} Answers…</span>
+      } @else {
+        <span>Evaluate My Answers</span>
+      }
+    </button>
+  </section>
+
+  <div id="evaluation-report-anchor">
+    @if (stateService.activeEvaluation(); as report) {
+      <app-evaluation-report
+        [report]="report"
+        [isGeneratingNextLevel]="stateService.isGeneratingLevel()"
+        [isRetryingEvaluation]="stateService.isEvaluating()"
+        [ttsRate]="stateService.adaptiveProfile().ttsRate"
+        (ttsRateChange)="onTtsRateChange($event)"
+        (retryEvaluation)="onEvaluate()"
+        (startNextLevel)="onStartNextLevel()"
+      />
+    }
+  </div>
+</main>
+
+@if (showAccountModal()) {
+  <app-account-modal (close)="showAccountModal.set(false)" />
+}
+
+@if (showResetModal()) {
+  <app-reset-modal
+    (close)="showResetModal.set(false)"
+    (confirmReset)="onConfirmReset()"
+  />
+}

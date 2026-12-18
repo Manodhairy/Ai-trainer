@@ -1,0 +1,90 @@
+<article class="question-card" [class.is-recording]="isRecordingThis()" [class.is-answered]="answer.trim().length > 0">
+  <div class="card-header">
+    <div class="q-meta">
+      <span class="q-number">Q{{ question.number }}</span>
+      <span
+        class="q-section-tag"
+        [class.is-marathi]="question.section === 'B'"
+        [class.is-technical]="question.section === 'C'"
+      >
+        Section {{ question.section }} • {{ question.contextTag }}
+      </span>
+    </div>
+    <div class="card-header-right">
+      @if (question.coachHint) {
+        <button
+          type="button"
+          class="hint-toggle-btn"
+          [class.is-open]="showHint()"
+          (click)="toggleHint()"
+        >
+          {{ showHint() ? 'Hide Hint' : '💡 Phrase Hint' }}
+        </button>
+      }
+      <span class="word-counter">{{ wordCount() }} words</span>
+    </div>
+  </div>
+
+  <p class="q-prompt" [class.marathi-script]="question.section === 'B'">
+    {{ question.prompt }}
+  </p>
+
+  @if (showHint() && question.coachHint) {
+    <p class="coach-hint-box">
+      <strong>Coaching Tip:</strong> {{ question.coachHint }}
+    </p>
+  }
+
+  <div class="answer-toolbar">
+    <label class="answer-label" [attr.for]="'answer-' + question.id">
+      Your Answer (English)
+    </label>
+
+    <button
+      type="button"
+      class="mic-btn"
+      [class.is-recording]="isRecordingThis()"
+      (click)="toggleRecording()"
+      [disabled]="!speech.speechState().isSupported"
+      [title]="speech.speechState().isSupported ? 'Use browser Speech-to-Text' : 'Speech recognition unsupported in this browser'"
+    >
+      @if (isRecordingThis()) {
+        <span class="mic-dot"></span>
+        <span>Stop Recording</span>
+      } @else {
+        <span aria-hidden="true">🎙️</span>
+        <span>Speak</span>
+      }
+    </button>
+  </div>
+
+  @if (isRecordingThis()) {
+    <div class="live-recording-banner" role="status" aria-live="polite">
+      <div class="banner-left">
+        <span class="pulse-indicator"></span>
+        <span class="banner-text">
+          Listening live (en-US)…
+          @if (speech.speechState().interimText) {
+            <em>"{{ speech.speechState().interimText }}"</em>
+          }
+        </span>
+      </div>
+      <button type="button" class="banner-stop-btn" (click)="stopRecording()">
+        Stop
+      </button>
+    </div>
+  }
+
+  @if (speech.speechState().errorMessage && speech.speechState().activeQuestionId === null) {
+    <p class="speech-error">{{ speech.speechState().errorMessage }}</p>
+  }
+
+  <textarea
+    [id]="'answer-' + question.id"
+    class="answer-textarea"
+    [attr.rows]="question.section === 'C' ? 4 : 3"
+    [value]="answer"
+    (input)="onTextInput($event)"
+    placeholder="Type or speak your answer here..."
+  ></textarea>
+</article>

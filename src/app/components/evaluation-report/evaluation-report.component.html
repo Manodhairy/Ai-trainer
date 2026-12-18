@@ -1,0 +1,190 @@
+<section class="report-shell" aria-label="Evaluation Report">
+  <div class="report-header">
+    <div>
+      <span class="report-eyebrow">
+        @if (report.evaluationMode === 'gemini') {
+          Gemini AI Evaluation • Level {{ report.levelNumber }}
+        } @else {
+          Offline Heuristic Evaluation • Level {{ report.levelNumber }}
+        }
+      </span>
+      <h2 class="report-title">Communication Performance Report</h2>
+      <p class="report-summary">{{ report.summaryComment }}</p>
+    </div>
+
+    <div class="report-actions">
+      @if (report.evaluationMode === 'offline-fallback') {
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="retryEvaluation.emit()"
+          [disabled]="isRetryingEvaluation"
+        >
+          @if (isRetryingEvaluation) {
+            <span class="spinner"></span>
+            <span>Retrying Gemini…</span>
+          } @else {
+            <span>↻ Retry Gemini AI</span>
+          }
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="startNextLevel.emit()"
+        [disabled]="isGeneratingNextLevel"
+      >
+        @if (isGeneratingNextLevel) {
+          <span class="spinner"></span>
+          <span>Preparing Next Level…</span>
+        } @else {
+          <span>Start Next Level →</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  <!-- Score Summary Cards -->
+  <div class="score-grid">
+    <div class="score-card">
+      <span class="score-label">Section A Average (Workplace)</span>
+      <strong class="score-value">{{ report.sectionAAverage.toFixed(1) }}<span>/10</span></strong>
+    </div>
+    <div class="score-card">
+      <span class="score-label">Section B Average (Marathi → EN)</span>
+      <strong class="score-value">{{ report.sectionBAverage.toFixed(1) }}<span>/10</span></strong>
+    </div>
+    <div class="score-card">
+      <span class="score-label">Section C (Technical Explanation)</span>
+      <strong class="score-value">{{ report.sectionCAverage.toFixed(1) }}<span>/10</span></strong>
+    </div>
+    <div class="score-card is-overall" [class.is-passing]="report.overallScore >= 6">
+      <span class="score-label">Overall Score</span>
+      <strong class="score-value">{{ report.overallScore.toFixed(1) }}<span>/10</span></strong>
+    </div>
+  </div>
+
+  <!-- Mistakes & 3 Improvement Points -->
+  <div class="insights-grid">
+    <div class="insight-card">
+      <h3>Common Grammar Mistakes</h3>
+      <ul class="bullet-list">
+        @for (mistake of report.commonGrammarMistakes; track $index) {
+          <li>{{ mistake }}</li>
+        }
+      </ul>
+    </div>
+
+    <div class="insight-card">
+      <h3>3 Important Points to Improve</h3>
+      <ol class="numbered-list">
+        @for (point of report.importantPointsToImprove; track $index) {
+          <li>{{ point }}</li>
+        }
+      </ol>
+    </div>
+  </div>
+
+  <!-- 5 Corrected Sentences for Speaking Practice -->
+  <div class="practice-card">
+    <div class="practice-head">
+      <div>
+        <h3>5 Corrected Sentences for Speaking Practice</h3>
+        <span class="tts-hint">Adjust speaking pace to match your comfort</span>
+      </div>
+      <div class="pace-pills" role="group" aria-label="Speaking pace">
+        @for (pace of paceOptions; track pace.value) {
+          <button
+            type="button"
+            class="pace-btn"
+            [class.is-active]="ttsRate === pace.value"
+            (click)="ttsRateChange.emit(pace.value)"
+          >
+            {{ pace.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="practice-list">
+      @for (sentence of report.speakingPracticeSentences; track $index) {
+        <div class="practice-item">
+          <span class="practice-num">{{ $index + 1 }}</span>
+          <p class="practice-text">{{ sentence }}</p>
+          <button
+            type="button"
+            class="listen-btn"
+            [class.is-playing]="isPlaying(sentence)"
+            (click)="listen(sentence)"
+            [disabled]="!speech.ttsState().isSupported"
+          >
+            @if (isPlaying(sentence)) {
+              <span>⏹ Stop</span>
+            } @else {
+              <span>🔊 Listen</span>
+            }
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Question-by-Question Breakdown -->
+  <div class="breakdown-section">
+    <h3>Question-by-Question Breakdown (Q1–Q{{ report.questionBreakdowns.length }})</h3>
+    <div class="breakdown-list">
+      @for (item of report.questionBreakdowns; track item.questionId) {
+        <article class="breakdown-card">
+          <div class="breakdown-top">
+            <span class="q-badge">Q{{ item.questionNumber }} • Section {{ item.section }}</span>
+            <span class="q-score" [class.is-good]="item.score >= 7" [class.is-low]="item.score < 5">
+              {{ item.score.toFixed(1) }}/10
+            </span>
+          </div>
+
+          <div class="breakdown-row">
+            <span class="row-label">Your Answer</span>
+            <p class="user-answer">{{ item.userAnswer || '(No answer entered)' }}</p>
+          </div>
+
+          <div class="breakdown-row">
+            <span class="row-label">Feedback &amp; Grammar Tip</span>
+            <p class="feedback-text">{{ item.feedbackAndTip }}</p>
+          </div>
+
+          <div class="sentence-box">
+            <div class="sentence-copy">
+              <span class="row-label">Corrected Sentence</span>
+              <p>{{ item.correctedSentence }}</p>
+            </div>
+            <button
+              type="button"
+              class="listen-btn"
+              [class.is-playing]="isPlaying(item.correctedSentence)"
+              (click)="listen(item.correctedSentence)"
+              [disabled]="!speech.ttsState().isSupported"
+            >
+              {{ isPlaying(item.correctedSentence) ? '⏹ Stop' : '🔊 Listen' }}
+            </button>
+          </div>
+
+          <div class="sentence-box is-natural">
+            <div class="sentence-copy">
+              <span class="row-label">Natural Office Alternative</span>
+              <p>{{ item.naturalOfficeAlternative }}</p>
+            </div>
+            <button
+              type="button"
+              class="listen-btn"
+              [class.is-playing]="isPlaying(item.naturalOfficeAlternative)"
+              (click)="listen(item.naturalOfficeAlternative)"
+              [disabled]="!speech.ttsState().isSupported"
+            >
+              {{ isPlaying(item.naturalOfficeAlternative) ? '⏹ Stop' : '🔊 Listen' }}
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>

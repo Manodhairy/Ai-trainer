@@ -1,0 +1,250 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div
+    class="modal-panel account-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="account-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <div>
+        <h2 id="account-modal-title">Cloud Sync &amp; System Status</h2>
+        <p class="modal-subtitle">
+          Gemini AI and Supabase project credentials are pre-configured under the system.
+        </p>
+      </div>
+      <button type="button" class="close-btn" (click)="close.emit()" aria-label="Close">✕</button>
+    </div>
+
+    <!-- Pre-configured System Status Pills -->
+    <div class="system-status-row">
+      <span class="sys-pill" [class.is-ready]="gemini.hasApiKey()">
+        Gemini AI: {{ gemini.hasApiKey() ? (gemini.isUsingDefaultKey() ? 'System Key Ready' : 'Saved Locally') : 'Key Needed (Offline Mode)' }}
+      </span>
+      <span class="sys-pill" [class.is-ready]="supabase.isConfigured()">
+        Supabase: {{ supabase.isConfigured() ? (supabase.isUsingDefaultConfig() ? 'System Project Ready' : 'Custom Project Ready') : 'Disconnected' }}
+      </span>
+    </div>
+
+    @if (!gemini.hasApiKey()) {
+      <section class="config-section">
+        <h3>Gemini API Key</h3>
+        <p class="section-hint">
+          Paste your Gemini API key once—it stays saved in your browser's localStorage.
+        </p>
+        <div class="input-row">
+          <input
+            type="password"
+            class="text-input"
+            [(ngModel)]="geminiKey"
+            placeholder="Paste your Gemini API key"
+            autocomplete="off"
+          />
+          <button type="button" class="btn btn-primary btn-sm" (click)="saveGeminiKey()">
+            Save Key
+          </button>
+        </div>
+        @if (geminiSavedNotice()) {
+          <p class="status-ok">{{ geminiSavedNotice() }}</p>
+        }
+      </section>
+    }
+
+    <!-- Supabase Authentication -->
+    <section class="config-section">
+      <h3>Cloud Sync Account</h3>
+
+      @if (supabase.isAuthenticated()) {
+        <div class="signed-in-box">
+          <div>
+            <strong>{{ supabase.currentUser()?.email }}</strong>
+            <p class="section-hint">
+              Status: {{ stateService.syncPillLabel() }}
+              @if (supabase.lastSyncedAt()) {
+                • Last synced {{ supabase.lastSyncedAt() | slice: 0 : 19 }}
+              }
+            </p>
+          </div>
+          <div class="btn-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              (click)="syncNow()"
+              [disabled]="supabase.syncStatus() === 'syncing'"
+            >
+              Sync Progress Now
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger-outline btn-sm"
+              (click)="signOut()"
+              [disabled]="supabase.authLoading()"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="auth-tabs">
+          <button
+            type="button"
+            class="auth-tab"
+            [class.is-active]="authMode === 'signin'"
+            (click)="authMode = 'signin'"
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            [class.is-active]="authMode === 'signup'"
+            (click)="authMode = 'signup'"
+          >
+            Sign Up
+          </button>
+        </div>
+
+        <form class="form-stack" (ngSubmit)="submitAuth()">
+          <label class="field-label">
+            <span>Email</span>
+            <input
+              type="email"
+              name="email"
+              class="text-input"
+              [(ngModel)]="email"
+              placeholder="developer@example.com"
+              required
+            />
+          </label>
+          <label class="field-label">
+            <span>Password</span>
+            <input
+              type="password"
+              name="password"
+              class="text-input"
+              [(ngModel)]="password"
+              placeholder="Minimum 6 characters"
+              required
+            />
+          </label>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="supabase.authLoading() || !supabase.isConfigured()"
+          >
+            @if (supabase.authLoading()) {
+              <span class="spinner"></span>
+              <span>Please wait…</span>
+            } @else {
+              <span>{{ authMode === 'signin' ? 'Sign In & Sync' : 'Create Account' }}</span>
+            }
+          </button>
+        </form>
+      }
+
+      @if (supabase.authError()) {
+        <p class="status-err">{{ supabase.authError() }}</p>
+      }
+      @if (supabase.authMessage()) {
+        <p class="status-ok">{{ supabase.authMessage() }}</p>
+      }
+      @if (supabase.syncError()) {
+        <p class="status-err">{{ supabase.syncError() }}</p>
+      }
+    </section>
+
+    <!-- Collapsible Advanced Credentials & SQL Setup -->
+    <section class="config-section">
+      <div class="section-head-row">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="showAdvanced.set(!showAdvanced())"
+        >
+          {{ showAdvanced() ? '▾ Hide System Keys & SQL Setup' : '▸ Advanced: Override System Keys / View SQL' }}
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="showSql.set(!showSql())">
+          {{ showSql() ? 'Hide SQL' : 'View One-Time SQL Setup' }}
+        </button>
+      </div>
+
+      @if (showSql()) {
+        <div class="sql-box">
+          <div class="sql-top">
+            <span>Run once in Supabase SQL Editor</span>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="copySql()">
+              {{ copiedSql() ? 'Copied!' : 'Copy SQL' }}
+            </button>
+          </div>
+          <pre><code>{{ sqlSnippet }}</code></pre>
+        </div>
+      }
+
+      @if (showAdvanced()) {
+        <div class="advanced-panel">
+          <div class="form-stack">
+            <label class="field-label">
+              <span>Gemini API Key (gemini-3-flash-preview)</span>
+              <div class="input-row">
+                <input
+                  type="password"
+                  class="text-input"
+                  [(ngModel)]="geminiKey"
+                  placeholder="Gemini API key"
+                  autocomplete="off"
+                />
+                <button type="button" class="btn btn-secondary btn-sm" (click)="saveGeminiKey()">
+                  Save
+                </button>
+                @if (!gemini.isUsingDefaultKey()) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="restoreDefaultGeminiKey()">
+                    Restore Default
+                  </button>
+                }
+              </div>
+            </label>
+            @if (geminiSavedNotice()) {
+              <p class="status-ok">{{ geminiSavedNotice() }}</p>
+            }
+          </div>
+
+          <div class="form-stack">
+            <label class="field-label">
+              <span>Supabase Project URL</span>
+              <input
+                type="url"
+                class="text-input"
+                [(ngModel)]="supabaseUrl"
+                placeholder="https://your-project.supabase.co"
+              />
+            </label>
+            <label class="field-label">
+              <span>Supabase Publishable Anon Key</span>
+              <input
+                type="password"
+                class="text-input"
+                [(ngModel)]="supabaseAnonKey"
+                placeholder="sb_publishable_..."
+              />
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="saveSupabaseConfig()">
+                Save Supabase Override
+              </button>
+              @if (!supabase.isUsingDefaultConfig()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="restoreDefaultSupabase()">
+                  Restore System Default
+                </button>
+              }
+              @if (supabase.isConfigured()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="clearSupabaseConfig()">
+                  Disconnect
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  </div>
+</div>

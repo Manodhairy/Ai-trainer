@@ -1,0 +1,26 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div
+    class="modal-panel reset-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reset-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <h2 id="reset-modal-title">Reset All Levels?</h2>
+      <button type="button" class="close-btn" (click)="close.emit()" aria-label="Close">✕</button>
+    </div>
+
+    <p class="modal-body">
+      This will clear all saved answers, evaluation reports, and AI-generated levels above Level 4,
+      and reset your progress back to <strong>Level 1</strong>.
+    </p>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" (click)="close.emit()">Cancel</button>
+      <button type="button" class="btn btn-danger" (click)="confirmReset.emit()">
+        Yes, Reset Everything
+      </button>
+    </div>
+  </div>
+</div>
